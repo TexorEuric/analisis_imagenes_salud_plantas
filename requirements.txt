@@ -5,3 +5,7 @@ opencv-python
 scikit-image
 tqdm
 requests
+tensorflow
+scikit-learn
+joblib
+customtkinter
