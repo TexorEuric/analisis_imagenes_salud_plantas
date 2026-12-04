@@ -1,0 +1,7 @@
+kagglehub
+pandas
+numpy
+opencv-python
+scikit-image
+tqdm
+requests
