@@ -7,3 +7,8 @@ tqdm
 requests
 Flask
 Pillow
+tensorflow
+scikit-learn
+joblib
+customtkinter
+

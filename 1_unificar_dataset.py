@@ -9,6 +9,7 @@ import kagglehub
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 UNIFIED_DIR = DATA_DIR / "unificado"
+CSV_PATH = DATA_DIR / "dataset_unificado.csv"
 
 # Mapeo de cultivos (Clase 1) del inglés al español
 CROP_MAPPING = {
@@ -50,27 +51,14 @@ def clean_label(name):
     name_clean = name.strip().lower().replace("-", "_").replace(" ", "_")
     return DISEASE_MAPPING.get(name_clean, name_clean.capitalize())
 
-def download_datasets():
-    print("Descargando dataset 1: rajibdpi/plant-disease-dataset...")
-    path1 = kagglehub.dataset_download("rajibdpi/plant-disease-dataset")
-    print(f"Dataset 1 descargado en: {path1}")
-
-    print("Descargando dataset 2: samareshkumar/multipleplantdiseases...")
-    path2 = kagglehub.dataset_download("samareshkumar/multipleplantdiseases")
-    print(f"Dataset 2 descargado en: {path2}")
-
-    return Path(path1), Path(path2)
-
 def process_dataset(ds_path, dataset_name, records):
     """Explora recursivamente o por estructura de carpetas el dataset y extrae imágenes de Papas, Tomates, Arroz y Maíz."""
     valid_extensions = {".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG"}
     
-    # Buscar carpetas que coincidan con nuestros cultivos de interés
     for root, dirs, files in os.walk(ds_path):
         root_path = Path(root)
         parts = [p.lower() for p in root_path.parts]
         
-        # Identificar si alguna parte de la ruta contiene nuestro cultivo objetivo
         matched_crop = None
         for part in parts:
             for eng_crop, esp_crop in CROP_MAPPING.items():
@@ -83,11 +71,9 @@ def process_dataset(ds_path, dataset_name, records):
         if not matched_crop:
             continue
             
-        # Identificar enfermedad / estado de salud a partir del nombre de la carpeta actual o inmediata
         folder_name = root_path.name
         health_status = clean_label(folder_name)
         
-        # Si la carpeta es exactamente el nombre del cultivo, buscamos en subcarpetas (enfermedades)
         if folder_name.lower() in CROP_MAPPING:
             continue
 
@@ -100,14 +86,12 @@ def process_dataset(ds_path, dataset_name, records):
         for img_name in images:
             src_img_path = root_path / img_name
             
-            # Generar nombre único para evitar colisiones
             unique_id = f"{dataset_name}_{matched_crop}_{health_status}_{img_name}"
             dest_folder = UNIFIED_DIR / matched_crop / health_status
             dest_folder.mkdir(parents=True, exist_ok=True)
             
             dest_img_path = dest_folder / img_name
             
-            # Copiar imagen si no existe
             if not dest_img_path.exists():
                 shutil.copy2(src_img_path, dest_img_path)
                 
@@ -125,29 +109,50 @@ def process_dataset(ds_path, dataset_name, records):
 
 def main():
     UNIFIED_DIR.mkdir(parents=True, exist_ok=True)
-    
-    path1, path2 = download_datasets()
-    
-    records = []
+    all_records = []
+
+    # ================= PHASE 1: Dataset 1 =================
+    print("Verificando / Descargando Dataset 1: rajibdpi/plant-disease-dataset...")
+    path1 = kagglehub.dataset_download("rajibdpi/plant-disease-dataset")
+    print(f"Dataset 1 disponible en: {path1}")
+
     print("\nProcesando Dataset 1...")
-    process_dataset(path1, "rajibdpi", records)
-    
+    process_dataset(Path(path1), "rajibdpi", all_records)
+
+    if all_records:
+        df_temp = pd.DataFrame(all_records)
+        df_temp.to_csv(CSV_PATH, index=False, encoding="utf-8")
+        print(f"Progreso parcial guardado en {CSV_PATH} ({len(df_temp)} registros).")
+
+    print("\n" + "="*50)
+    print("¡FASE 1 COMPLETADA!")
+    print("El Dataset 1 ha sido procesado. Libera espacio si es necesario.")
+    print("="*50)
+    input("Presiona [ENTER] para continuar con el Dataset 2...")
+
+    # ================= PHASE 2: Dataset 2 =================
+    print("\nVerificando / Descargando Dataset 2: samareshkumar/multipleplantdiseases...")
+    path2 = kagglehub.dataset_download("samareshkumar/multipleplantdiseases")
+    print(f"Dataset 2 disponible en: {path2}")
+
     print("\nProcesando Dataset 2...")
-    process_dataset(path2, "samareshkumar", records)
+    dataset2_records = []
+    process_dataset(Path(path2), "samareshkumar", dataset2_records)
     
-    if not records:
-        print("¡Atención! No se encontraron imágenes con los filtros especificados. Verifique la estructura de los datasets descargados.")
+    all_records.extend(dataset2_records)
+
+    if not all_records:
+        print("¡Atención! No se encontraron imágenes con los filtros especificados.")
         return
 
-    df = pd.DataFrame(records)
-    csv_path = DATA_DIR / "dataset_unificado.csv"
-    df.to_csv(csv_path, index=False, encoding="utf-8")
+    df_final = pd.DataFrame(all_records)
+    df_final.to_csv(CSV_PATH, index=False, encoding="utf-8")
     
     print(f"\nUnificación completada con éxito.")
-    print(f"Total de imágenes unificadas: {len(df)}")
-    print(f"Dataset guardado en: {csv_path}")
+    print(f"Total de imágenes unificadas totales: {len(df_final)}")
+    print(f"Dataset maestro guardado en: {CSV_PATH}")
     print("\nDistribución por cultivo:")
-    print(df["cultivo"].value_counts())
+    print(df_final["cultivo"].value_counts())
 
 if __name__ == "__main__":
     main()
