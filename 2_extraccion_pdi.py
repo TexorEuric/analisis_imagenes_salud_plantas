@@ -31,7 +31,11 @@ def extract_color_histogram(img_bgr):
     return np.array(hist_features, dtype=np.float32)
 
 def extract_shape_features(img_bgr):
-    """Extrae descriptores geométricos y de forma del contorno principal (Área, Perímetro, Circularidad, Solidez, Excentricidad)."""
+    """Extrae descriptores geométricos y de forma normalizados (invariantes a escala): Área relativa, Perímetro relativo, Circularidad, Solidez, Excentricidad."""
+    h, w = img_bgr.shape[:2]
+    total_pixels = h * w
+    img_diag = np.sqrt(h**2 + w**2)
+
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     _, thresh = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
@@ -48,6 +52,10 @@ def extract_shape_features(img_bgr):
     if perimeter == 0 or area == 0:
         return np.zeros(5, dtype=np.float32)
         
+    # Normalización para hacerlos independientes de la resolución de la imagen
+    relative_area = float(area) / total_pixels if total_pixels > 0 else 0.0
+    relative_perimeter = float(perimeter) / img_diag if img_diag > 0 else 0.0
+
     circularity = (4.0 * np.pi * area) / (perimeter ** 2)
     
     hull = cv2.convexHull(c)
@@ -61,7 +69,7 @@ def extract_shape_features(img_bgr):
         largest_prop = max(props, key=lambda p: p.area)
         eccentricity = largest_prop.eccentricity
 
-    return np.array([area, perimeter, circularity, solidity, eccentricity], dtype=np.float32)
+    return np.array([relative_area, relative_perimeter, circularity, solidity, eccentricity], dtype=np.float32)
 
 def extract_texture_glcm(img_bgr):
     """Extrae texturas GLCM (Matriz de Co-ocurrencia de Niveles de Gris) de Haralick (12 features)."""
@@ -83,11 +91,24 @@ def extract_texture_glcm(img_bgr):
         
     return np.array(features, dtype=np.float32)
 
-def extract_deep_embeddings(img_bgr):
-    """Extrae embeddings profundos de 1280 dimensiones usando MobileNetV2."""
+def extract_deep_embeddings(img_bgr, target_size=224):
+    """Extrae embeddings profundos de 1280 dimensiones usando MobileNetV2 con redimensionamiento Letterbox (preservando aspecto)."""
     img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-    img_resized = cv2.resize(img_rgb, (224, 224))
-    img_expanded = np.expand_dims(img_resized, axis=0)
+    h, w = img_rgb.shape[:2]
+    
+    # Calcular escala para letterbox (preservar relación de aspecto)
+    scale = min(target_size / h, target_size / w)
+    nw, nh = int(w * scale), int(h * scale)
+    
+    resized = cv2.resize(img_rgb, (nw, nh), interpolation=cv2.INTER_AREA)
+    
+    # Crear lienzo cuadrado con relleno negro
+    canvas = np.zeros((target_size, target_size, 3), dtype=np.uint8)
+    dx = (target_size - nw) // 2
+    dy = (target_size - nh) // 2
+    canvas[dy:dy+nh, dx:dx+nw] = resized
+    
+    img_expanded = np.expand_dims(canvas, axis=0)
     img_preprocessed = preprocess_input(img_expanded)
     
     embedding = mobilenet_model.predict(img_preprocessed, verbose=0)
@@ -117,7 +138,7 @@ def main():
         shape_feats = extract_shape_features(img_bgr)
         texture_feats = extract_texture_glcm(img_bgr)
         
-        # Extracción profunda (MobileNetV2 embeddings)
+        # Extracción profunda (MobileNetV2 embeddings con letterbox)
         deep_embeddings = extract_deep_embeddings(img_bgr)
 
         # Vector Híbrido Unificado (Clásico + Profundo)
@@ -133,7 +154,7 @@ def main():
     df_pdi.to_csv(OUTPUT_CSV, index=False, encoding="utf-8")
     print(f"\nExtracción Híbrida PDI + Deep Learning completada.")
     print(f"Dataset enriquecido guardado en: {OUTPUT_CSV}")
-    print(f"Dimensiones totales del vector híbrido por imagen: {len(combined_vector)} (24 color + 5 forma + 12 textura + 1280 embeddings)")
+    print(f"Dimensiones totales del vector híbrido por imagen: {len(combined_vector)} (24 color + 5 forma normalizada + 12 textura + 1280 embeddings)")
 
 if __name__ == "__main__":
     main()
