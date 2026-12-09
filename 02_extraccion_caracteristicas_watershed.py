@@ -1,10 +1,13 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
 import cv2
 import numpy as np
-import pandas as pd
-from pathlib import Path
-from tqdm import tqdm
-from scipy.stats import skew
-from skimage.feature import graycomatrix, graycoprops
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 # =============================================================================
 # CONFIGURACIÓN DE RUTAS Y PARÁMETROS CALIBRADOS
@@ -160,16 +163,18 @@ def calcular_estadisticas_cielab(lab_img: np.ndarray, mask_bool: np.ndarray) -> 
     a_std = float(np.std(a_vals))
     b_std = float(np.std(b_vals))
 
-    a_skew = float(skew(a_vals)) if a_std > 1e-6 else 0.0
-    b_skew = float(skew(b_vals)) if b_std > 1e-6 else 0.0
+    a_mean = float(np.mean(a_vals))
+    b_mean = float(np.mean(b_vals))
+    a_skew = float(np.mean(((a_vals - a_mean) / a_std) ** 3)) if a_std > 1e-6 else 0.0
+    b_skew = float(np.mean(((b_vals - b_mean) / b_std) ** 3)) if b_std > 1e-6 else 0.0
 
     return {
-        "lab_a_media": float(np.mean(a_vals)),
+        "lab_a_media": a_mean,
         "lab_a_std": a_std,
         "lab_a_mediana": float(np.median(a_vals)),
         "lab_a_iqr": float(np.percentile(a_vals, 75) - np.percentile(a_vals, 25)),
         "lab_a_asimetria": a_skew,
-        "lab_b_media": float(np.mean(b_vals)),
+        "lab_b_media": b_mean,
         "lab_b_std": b_std,
         "lab_b_mediana": float(np.median(b_vals)),
         "lab_b_iqr": float(np.percentile(b_vals, 75) - np.percentile(b_vals, 25)),
@@ -199,24 +204,42 @@ def calcular_textura_glcm(gray_img: np.ndarray, mask_bool: np.ndarray, levels: i
 
     quantized = np.zeros_like(roi_gray, dtype=np.uint8)
     fg = roi_gray[roi_mask].astype(np.float32)
-    quantized[roi_mask] = np.floor(fg * (levels - 1) / 255.0).astype(np.uint8) + 1
+    quantized[roi_mask] = np.minimum(
+        np.floor(fg * (levels - 1) / 255.0) + 1, levels - 1
+    ).astype(np.uint8)
 
-    angles = [0, np.pi / 4, np.pi / 2, 3 * np.pi / 4]
-    glcm = graycomatrix(
-        quantized,
-        distances=[1],
-        angles=angles,
-        levels=levels,
-        symmetric=True,
-        normed=False,
-    ).astype(np.float64)
+    parejas_por_angulo = (
+        (quantized[:, :-1], quantized[:, 1:]),
+        (quantized[:-1, :-1], quantized[1:, 1:]),
+        (quantized[:-1, :], quantized[1:, :]),
+        (quantized[:-1, 1:], quantized[1:, :-1]),
+    )
+    intensidades = np.arange(levels, dtype=np.float64)
+    diferencia_cuadrada = (intensidades[:, None] - intensidades) ** 2
+    medidas = []
+    for origen, destino in parejas_por_angulo:
+        validos = (origen > 0) & (destino > 0)
+        if not validos.any():
+            continue
 
-    glcm[0, :, :, :] = 0.0
-    glcm[:, 0, :, :] = 0.0
+        pares = origen[validos].astype(np.intp) * levels + destino[validos]
+        conteos = np.bincount(pares, minlength=levels ** 2).reshape(levels, levels)
+        glcm = (conteos + conteos.T) / (2 * pares.size)
+        marginal = glcm.sum(axis=0)
+        centradas = intensidades - np.dot(intensidades, marginal)
+        varianza = np.dot(centradas ** 2, marginal)
+        correlacion = (
+            float(np.sum(glcm * np.outer(centradas, centradas)) / varianza)
+            if varianza >= 1e-30 else 1.0
+        )
+        medidas.append((
+            np.sum(glcm * diferencia_cuadrada),
+            np.sum(glcm / (1 + diferencia_cuadrada)),
+            np.sqrt(np.sum(glcm ** 2)),
+            correlacion,
+        ))
 
-    sumas = glcm.sum(axis=(0, 1), keepdims=True)
-    slices_validos = sumas[0, 0, 0, :] > 0
-    if not np.any(slices_validos):
+    if not medidas:
         return {
             "glcm_contraste": 0.0,
             "glcm_homogeneidad": 1.0,
@@ -224,14 +247,43 @@ def calcular_textura_glcm(gray_img: np.ndarray, mask_bool: np.ndarray, levels: i
             "glcm_correlacion": 0.0,
         }
 
-    glcm = np.where(sumas > 0, glcm / np.maximum(sumas, 1.0), 0.0)
-
+    contraste, homogeneidad, energia, correlacion = np.mean(medidas, axis=0)
     return {
-        "glcm_contraste": float(np.mean(graycoprops(glcm, "contrast")[0, slices_validos])),
-        "glcm_homogeneidad": float(np.mean(graycoprops(glcm, "homogeneity")[0, slices_validos])),
-        "glcm_energia": float(np.mean(graycoprops(glcm, "energy")[0, slices_validos])),
-        "glcm_correlacion": float(np.mean(graycoprops(glcm, "correlation")[0, slices_validos])),
+        "glcm_contraste": float(contraste),
+        "glcm_homogeneidad": float(homogeneidad),
+        "glcm_energia": float(energia),
+        "glcm_correlacion": float(correlacion),
     }
+
+
+def segmentar_watershed(
+    img_bgr: np.ndarray, factor_dist: float = FACTOR_DISTANCIA_ACTIVO
+) -> tuple[np.ndarray, np.ndarray]:
+    """Devuelve la máscara limpia v2 y las etiquetas Watershed v3."""
+    mask_v2 = limpieza_base_v2(img_bgr)
+    markers = construir_marcadores(mask_v2, factor_dist=factor_dist)
+    return mask_v2, ejecutar_watershed_estricto(img_bgr, markers)
+
+
+def describir_instancias(
+    img_lab: np.ndarray, img_gray: np.ndarray, markers_ws: np.ndarray
+) -> list[dict]:
+    """Calcula los descriptores de las instancias que alcanzan el área mínima."""
+    instancias = []
+    for label in np.unique(markers_ws):
+        if label <= 1:
+            continue
+        mask = markers_ws == label
+        area_px = int(np.count_nonzero(mask))
+        if area_px < MIN_AREA_INSTANCIA:
+            continue
+        instancias.append({
+            "label_watershed": int(label),
+            "area_px": area_px,
+            **calcular_estadisticas_cielab(img_lab, mask),
+            **calcular_textura_glcm(img_gray, mask),
+        })
+    return instancias
 
 
 def calibrar_factores_distancia(df_muestra: pd.DataFrame) -> None:
@@ -245,9 +297,7 @@ def calibrar_factores_distancia(df_muestra: pd.DataFrame) -> None:
             if img is None:
                 continue
             img = cv2.resize(img, IMG_SIZE, interpolation=cv2.INTER_AREA)
-            mask_v2 = limpieza_base_v2(img)
-            markers = construir_marcadores(mask_v2, factor_dist=factor)
-            ws = ejecutar_watershed_estricto(img, markers)
+            _, ws = segmentar_watershed(img, factor)
             inst_validas = [
                 lbl for lbl in np.unique(ws)
                 if lbl > 1 and np.count_nonzero(ws == lbl) >= MIN_AREA_INSTANCIA
@@ -268,12 +318,7 @@ def extraer_vectores_imagen(row: pd.Series) -> tuple[list[dict], dict | None]:
     img_lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB)
     img_gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
-    # 1. Limpieza base (v2): Apertura morfológica con kernel elíptico 5x5
-    mask_limpia_v2 = limpieza_base_v2(img_bgr)
-
-    # 2. Construcción de marcadores y Segmentación (v3_Watershed) con validación estricta
-    markers = construir_marcadores(mask_limpia_v2, factor_dist=FACTOR_DISTANCIA_ACTIVO)
-    markers_ws = ejecutar_watershed_estricto(img_bgr, markers)
+    mask_limpia_v2, markers_ws = segmentar_watershed(img_bgr)
 
     clase_combinada = f"{row['cultivo']}_{row['estado_salud']}"
     meta_base = {
@@ -285,31 +330,18 @@ def extraer_vectores_imagen(row: pd.Series) -> tuple[list[dict], dict | None]:
         "binario_salud": int(row["binario_salud"]),
     }
 
-    # 3. Extracción individual de características: recorrido por cada etiqueta aislada (label > 1)
-    filas_v3 = []
-    etiquetas_aisladas = [lbl for lbl in np.unique(markers_ws) if lbl > 1]
-
-    instancia_idx = 0
-    for lbl in etiquetas_aisladas:
-        mask_instancia = markers_ws == lbl
-        area_px = int(np.count_nonzero(mask_instancia))
-        if area_px < MIN_AREA_INSTANCIA:
-            continue
-
-        instancia_idx += 1
-        feats_lab = calcular_estadisticas_cielab(img_lab, mask_instancia)
-        feats_glcm = calcular_textura_glcm(img_gray, mask_instancia)
-
-        filas_v3.append({
+    filas_v3 = [
+        {
             **meta_base,
             "instancia_id": f"{row['id_imagen']}__inst_{instancia_idx}",
-            "label_watershed": int(lbl),
-            "area_px": area_px,
-            **feats_lab,
-            **feats_glcm,
-        })
+            **instancia,
+        }
+        for instancia_idx, instancia in enumerate(
+            describir_instancias(img_lab, img_gray, markers_ws), start=1
+        )
+    ]
 
-    # 4. Vector de región fusionada (v2) sobre la máscara limpia 5x5
+    # Vector de región fusionada (v2) sobre la máscara limpia 5x5
     mask_v2_bool = mask_limpia_v2 > 0
     area_v2 = int(np.count_nonzero(mask_v2_bool))
     fila_v2 = None
@@ -326,6 +358,9 @@ def extraer_vectores_imagen(row: pd.Series) -> tuple[list[dict], dict | None]:
 
 
 def main():
+    import pandas as pd
+    from tqdm import tqdm
+
     if not CSV_UNIFICADO.exists():
         raise FileNotFoundError(f"No se encontró el archivo base: {CSV_UNIFICADO}")
 

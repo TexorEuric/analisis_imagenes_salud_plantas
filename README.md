@@ -2,6 +2,22 @@
 
 Módulo experimental desarrollado para la materia de **Procesamiento Digital de Imágenes (ESCOM - IPN)**[cite: 107]. Implementa la Transformada Watershed controlada por marcadores en Python/OpenCV para separar hojas o lesiones foliares adyacentes (clorosis y necrosis) antes de extraer sus descriptores de color y textura[cite: 108, 109].
 
+## Interfaz web
+
+Desde la raíz del proyecto ejecuta estos comandos en PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install Flask Pillow numpy opencv-python
+.\.venv\Scripts\python.exe app.py
+```
+
+Abre [http://127.0.0.1:5000](http://127.0.0.1:5000). Selecciona una imagen JPG, PNG o WebP de hasta 8 MB y 24 megapíxeles, elige el umbral y pulsa **Analizar imagen**. También puedes pulsar **Usar ejemplo** para analizar una imagen generada de dos hojas que se tocan.
+
+La interfaz compara la imagen procesada a 256 × 256 píxeles, la máscara v2 y las instancias v3. **Cobertura** muestra el porcentaje de píxeles asignados a instancias de al menos 60 píxeles. **Descargar CSV** guarda el área y los descriptores CIELAB y GLCM de esas instancias.
+
+El servidor local analiza las imágenes conforme se cargan. Puedes usarlo sin descargar los datasets. La tipografía Poppins se sirve con el proyecto bajo su [licencia OFL](web/assets/OFL.txt).
+
 ## Flujo del Pipeline
 1. **Limpieza base (`v2`):** Apertura morfológica (`cv2.MORPH_OPEN`) con kernel elíptico de `5x5` para quitar ruido aislado de la máscara binaria previa[cite: 110].
 2. **Construcción de marcadores:**

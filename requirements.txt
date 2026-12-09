@@ -5,3 +5,5 @@ opencv-python
 scikit-image
 tqdm
 requests
+Flask
+Pillow

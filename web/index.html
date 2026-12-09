@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#005187">
+  <title>Salud de las plantas · Laboratorio Watershed</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="Salud de las plantas, inicio">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        Salud de las plantas
+      </a>
+      <nav aria-label="Navegación principal">
+        <a href="#analisis">Análisis</a>
+        <a href="#metodo">Método</a>
+      </nav>
+      <span class="institution">ESCOM · IPN</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Procesamiento digital de imágenes</p>
+        <h1 id="page-title">Segmentación de hojas<br class="desktop-break"> con Watershed</h1>
+        <p>Explora cómo la transformada Watershed separa regiones de una imagen y compara sus características de color y textura.</p>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="scan-frame">
+          <img src="/static/assets/hojas-ejemplo.jpg" alt="" width="1254" height="1254">
+          <div class="scan-corners"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="analisis" class="workspace" aria-labelledby="workspace-title">
+      <div class="section-heading">
+        <h2 id="workspace-title">Área de análisis</h2>
+        <p>Carga una foto y compara las etapas del procesamiento.</p>
+      </div>
+      <div class="workspace-grid">
+        <form class="panel controls" id="analysis-form" aria-labelledby="controls-title">
+          <h3 id="controls-title">Configurar análisis</h3>
+          <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+          <button class="drop-zone" id="drop-zone" type="button" aria-describedby="file-hint">
+            <span class="icon-tile" aria-hidden="true"><i class="upload-icon"></i></span>
+            <span class="action-text">Seleccionar imagen</span>
+            <span class="drop-copy">o arrastra el archivo aquí</span>
+          </button>
+          <div class="upload-meta">
+            <small id="file-hint">JPG, PNG o WebP · Hasta 8 MB</small>
+            <button type="button" class="text-button" id="example-button">Usar ejemplo</button>
+          </div>
+          <p class="file-name" id="file-name" hidden></p>
+
+          <fieldset aria-describedby="factor-help">
+            <legend>Umbral de distancia</legend>
+            <p id="factor-help">Ajusta las semillas desde las que crecen las regiones.</p>
+            <div class="factors">
+              <label><input type="radio" name="factor" value="0.3"><span>0.30</span></label>
+              <label><input type="radio" name="factor" value="0.5" checked><span>0.50</span></label>
+              <label><input type="radio" name="factor" value="0.7"><span>0.70</span></label>
+            </div>
+          </fieldset>
+
+          <button type="submit" class="primary-button" id="analyze-button" disabled>
+            <span class="play-icon" aria-hidden="true"></span>
+            <span id="button-label">Analizar imagen</span>
+          </button>
+          <p class="form-status" id="status" role="status"></p>
+        </form>
+
+        <section class="panel results" aria-labelledby="results-title">
+          <div class="results-heading">
+            <div>
+              <h3 id="results-title">Resultados</h3>
+              <p>Comparación de la imagen y sus regiones.</p>
+            </div>
+            <button type="button" class="secondary-button" id="download-button" hidden>Descargar CSV</button>
+          </div>
+
+          <div class="previews">
+            <figure>
+              <div class="image-frame" data-view="original">
+                <img alt="Imagen de entrada" hidden>
+                <span class="image-icon" aria-hidden="true"></span>
+              </div>
+              <figcaption><strong>Imagen original</strong><small>Entrada del análisis</small></figcaption>
+            </figure>
+            <figure>
+              <div class="image-frame" data-view="mascara">
+                <img alt="Máscara binaria v2 de la imagen" hidden>
+                <span class="mask-icon" aria-hidden="true"></span>
+              </div>
+              <figcaption><strong>Máscara v2</strong><small>Limpieza morfológica</small></figcaption>
+            </figure>
+            <figure>
+              <div class="image-frame" data-view="segmentacion">
+                <img alt="Imagen con los contornos de las instancias detectadas" hidden>
+                <span class="segments-icon" aria-hidden="true"></span>
+              </div>
+              <figcaption><strong>Watershed v3</strong><small>Instancias segmentadas</small></figcaption>
+            </figure>
+          </div>
+
+          <dl class="summary">
+            <div><dt>Instancias</dt><dd id="instance-count">—</dd></div>
+            <div><dt>Cobertura</dt><dd id="coverage">—</dd></div>
+            <div><dt>Umbral aplicado</dt><dd id="applied-factor">—</dd></div>
+          </dl>
+
+          <div class="descriptors" id="descriptors" hidden>
+            <div class="table-scroll" role="region" aria-label="Descriptores por instancia" tabindex="0">
+              <table>
+                <caption>Descriptores por instancia</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Etiqueta</th>
+                    <th scope="col">Área (px)</th>
+                    <th scope="col">Contraste</th>
+                    <th scope="col">Homogeneidad</th>
+                    <th scope="col">Energía</th>
+                    <th scope="col">Correlación</th>
+                  </tr>
+                </thead>
+                <tbody id="instance-rows"></tbody>
+              </table>
+            </div>
+            <p>El CSV incluye los descriptores completos de color CIELAB y textura GLCM.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="method" id="metodo" aria-labelledby="method-title">
+      <h2 id="method-title">Cómo funciona</h2>
+      <div class="method-grid">
+        <article>
+          <h3>Máscara inicial</h3>
+          <p>El umbral de Otsu estima qué píxeles pertenecen a las hojas. La apertura morfológica elimina el ruido aislado.</p>
+        </article>
+        <article>
+          <h3>Marcadores</h3>
+          <p>La transformada de distancia busca el interior de cada región para ubicar las semillas que usa Watershed.</p>
+        </article>
+        <article>
+          <h3>Instancias</h3>
+          <p>Watershed traza los límites entre regiones. El análisis mide su área, color CIELAB y textura GLCM.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner"><span>Salud de las plantas</span><span>Procesamiento Digital de Imágenes · Equipo 1</span></div>
+  </footer>
+</body>
+</html>
