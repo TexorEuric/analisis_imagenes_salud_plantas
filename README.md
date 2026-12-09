@@ -38,7 +38,7 @@ El proyecto se divide en 5 módulos secuenciales:
 
 ## 🚀 Requisitos y Configuración Local
 
-1. Entorno virtual ubicado en `/Datos/Baul/ISC/7moSemestre/ImageAnalisis/.venv`.
+1. Entorno virtual ubicado en ``.
 2. Gestión de dependencias con `uv`:
    ```bash
    uv pip install -r requirements.txt
