@@ -120,6 +120,10 @@ uv pip install -r requirements.txt
 
 Dependencias principales: `pandas`, `numpy`, `opencv-python`, `scikit-image`, `scikit-learn`, `joblib`, `matplotlib`, `tensorflow`, `Flask`, `fastapi`, `uvicorn[standard]`, `python-multipart`, `requests`, `Pillow`.
 
+### Versión de scikit-learn
+
+Los modelos de `modelos/` fueron entrenados con `scikit-learn==1.6.1`. Esa versión debe mantenerse para poder cargar los `.pkl`; versiones más nuevas pueden fallar con `ModuleNotFoundError: No module named '_loss'`. `run.sh` verifica la versión y reinstala desde `requirements.txt` si no coincide.
+
 ## Nota sobre Arroz
 
 El dataset procesado actualmente contiene Papa, Tomate y Maíz. La clase Arroz permanece contemplada en el código como cultivo objetivo, pero no hay imágenes de Arroz en el dataset seleccionado. Como no se integró el segundo dataset para evitar duplicados y métricas infladas, el Modelo 1 no predice Arroz.

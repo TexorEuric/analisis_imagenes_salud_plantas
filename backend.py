@@ -63,7 +63,7 @@ async def lifespan(app: FastAPI):
         app.state.modelos_listos = True
     except Exception as error:
         app.state.error_modelos = str(error)
-        logger.warning("Modelos no disponibles al iniciar: %s", error)
+        logger.exception("Modelos no disponibles al iniciar")
     yield
 
 
@@ -180,6 +180,7 @@ async def health():
     return {
         "estado": "ok" if app.state.modelos_listos else "degradado",
         "modelos_listos": app.state.modelos_listos,
+        "error_modelos": None if app.state.modelos_listos else app.state.error_modelos,
     }
 
 
@@ -196,7 +197,7 @@ async def analizar(
 
     if not app.state.modelos_listos:
         return error_json(
-            "El backend no tiene los modelos cargados. Ejecuta los scripts de entrenamiento e instala las dependencias.",
+            "No se pudieron cargar los modelos de inferencia. Revisa /api/health o el log del backend.",
             503,
         )
 
