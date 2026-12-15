@@ -137,10 +137,27 @@ fieldset p { font-size: .73rem; color: var(--muted); line-height: 1.5; }
 .play-icon { width: 0; height: 0; border-block: .28rem solid transparent; border-left: .43rem solid currentColor; }
 .form-status:not(:empty) { margin-top: .78rem; font-size: .75rem; line-height: 1.55; color: var(--muted); }
 .form-status.is-error { border-left: 3px solid var(--blue); padding-left: .55rem; font-weight: 500; color: var(--blue); }
+.fixed-note { display: grid; gap: .15rem; margin: .65rem 0 1.1rem; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); }
+.fixed-note strong { color: var(--blue); font-size: .8rem; }
+.fixed-note small { line-height: 1.45; }
 
 .results-heading { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .secondary-button { border: 1px solid var(--line); color: var(--blue); background: var(--white); }
 .secondary-button:hover { background: var(--surface); border-color: var(--accent); }
+.diagnosis { margin-bottom: 1rem; padding: .9rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--surface); }
+.diagnosis-header { display: flex; gap: .8rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.diagnosis-header .eyebrow { color: var(--accent); }
+.diagnosis h4 { margin-top: .2rem; font-size: 1.25rem; letter-spacing: -.03em; color: var(--blue); }
+.diagnosis-confidence { margin-top: .2rem; font-size: .76rem; color: var(--muted); }
+.diagnosis .secondary-button { white-space: nowrap; }
+.probability-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .85rem; }
+.probability-grid details { min-width: 0; padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--white); }
+.probability-grid summary { cursor: pointer; color: var(--blue); font-size: .78rem; font-weight: 500; }
+.probability-list { list-style: none; display: grid; gap: .22rem; max-height: 12rem; margin: .5rem 0 0; padding: 0; overflow: auto; }
+.probability-list li { display: flex; justify-content: space-between; gap: .6rem; padding: .2rem .3rem; border-radius: .35rem; color: var(--muted); font-size: .73rem; }
+.probability-list li.is-top { background: var(--light); color: var(--blue); font-weight: 500; }
+.probability-list li strong { font-variant-numeric: tabular-nums; }
+.diagnosis-source { margin-top: .65rem; font-size: .71rem; color: var(--muted); }
 .previews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .82rem; }
 .previews figure { min-width: 0; overflow: hidden; border-radius: .75rem; border: 1px solid var(--line); }
 .image-frame { position: relative; aspect-ratio: 1.2; display: grid; place-items: center; color: var(--accent); border-bottom: 1px solid var(--line); background: var(--surface); }
@@ -206,6 +223,7 @@ th { color: var(--blue); font-weight: 500; }
   .workspace-grid { grid-template-columns: 1fr; gap: .95rem; }
   .section-heading h2, .method h2 { font-size: 1.32rem; }
   .method-grid { grid-template-columns: 1fr; gap: .85rem; }
+  .probability-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 360px) {

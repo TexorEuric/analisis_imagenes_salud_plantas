@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#005187">
-  <title>Salud de las plantas · Laboratorio Watershed</title>
+  <title>Salud de las plantas · Diagnóstico fitosanitario</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/app.js" defer></script>
 </head>
@@ -26,9 +26,9 @@
   <main class="shell">
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
-        <p class="eyebrow">Procesamiento digital de imágenes</p>
-        <h1 id="page-title">Segmentación de hojas<br class="desktop-break"> con Watershed</h1>
-        <p>Explora cómo la transformada Watershed separa regiones de una imagen y compara sus características de color y textura.</p>
+        <p class="eyebrow">Visión artificial aplicada al campo</p>
+        <h1 id="page-title">Diagnóstico de salud<br class="desktop-break"> con segmentación Watershed</h1>
+        <p>Sube una foto de una hoja y obtén la especie del cultivo, la enfermedad probable y una vista de las regiones detectadas.</p>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="scan-frame">
@@ -41,7 +41,7 @@
     <section id="analisis" class="workspace" aria-labelledby="workspace-title">
       <div class="section-heading">
         <h2 id="workspace-title">Área de análisis</h2>
-        <p>Carga una foto y compara las etapas del procesamiento.</p>
+        <p>Carga una foto para obtener el diagnóstico y revisar el procesamiento.</p>
       </div>
       <div class="workspace-grid">
         <form class="panel controls" id="analysis-form" aria-labelledby="controls-title">
@@ -58,15 +58,10 @@
           </div>
           <p class="file-name" id="file-name" hidden></p>
 
-          <fieldset aria-describedby="factor-help">
-            <legend>Umbral de distancia</legend>
-            <p id="factor-help">Ajusta las semillas desde las que crecen las regiones.</p>
-            <div class="factors">
-              <label><input type="radio" name="factor" value="0.3"><span>0.30</span></label>
-              <label><input type="radio" name="factor" value="0.5" checked><span>0.50</span></label>
-              <label><input type="radio" name="factor" value="0.7"><span>0.70</span></label>
-            </div>
-          </fieldset>
+          <div class="fixed-note">
+            <strong>Umbral fijo 0.50</strong>
+            <small>Es el valor usado durante el entrenamiento del modelo; no se modifica desde la interfaz.</small>
+          </div>
 
           <button type="submit" class="primary-button" id="analyze-button" disabled>
             <span class="play-icon" aria-hidden="true"></span>
@@ -79,10 +74,36 @@
           <div class="results-heading">
             <div>
               <h3 id="results-title">Resultados</h3>
-              <p>Comparación de la imagen y sus regiones.</p>
+              <p>Diagnóstico del modelo y comparación de las regiones.</p>
             </div>
             <button type="button" class="secondary-button" id="download-button" hidden>Descargar CSV</button>
           </div>
+
+          <section class="diagnosis" id="diagnosis" aria-labelledby="diagnosis-title" hidden>
+            <div class="diagnosis-header">
+              <div>
+                <p class="eyebrow">Diagnóstico automático</p>
+                <h4 id="diagnosis-title">
+                  <span id="diagnosis-species">—</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="diagnosis-disease">—</span>
+                </h4>
+                <p class="diagnosis-confidence" id="diagnosis-confidence"></p>
+              </div>
+              <a class="secondary-button" id="disease-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Más información</a>
+            </div>
+            <div class="probability-grid">
+              <details open>
+                <summary>Probabilidades por especie</summary>
+                <ul class="probability-list" id="species-probabilities"></ul>
+              </details>
+              <details open>
+                <summary>Probabilidades por enfermedad</summary>
+                <ul class="probability-list" id="disease-probabilities"></ul>
+              </details>
+            </div>
+            <p class="diagnosis-source" id="diagnosis-source"></p>
+          </section>
 
           <div class="previews">
             <figure>
@@ -141,16 +162,16 @@
       <h2 id="method-title">Cómo funciona</h2>
       <div class="method-grid">
         <article>
-          <h3>Máscara inicial</h3>
-          <p>El umbral de Otsu estima qué píxeles pertenecen a las hojas. La apertura morfológica elimina el ruido aislado.</p>
+          <h3>Máscara y Watershed</h3>
+          <p>La cromaticidad CIELAB y Otsu estiman las hojas; la limpieza morfológica elimina ruido y Watershed separa las instancias detectadas.</p>
         </article>
         <article>
-          <h3>Marcadores</h3>
-          <p>La transformada de distancia busca el interior de cada región para ubicar las semillas que usa Watershed.</p>
+          <h3>Diagnóstico en cascada</h3>
+          <p>El primer modelo predice la especie con color, forma, textura y MobileNetV2. El segundo usa las instancias agregadas y la especie para estimar la enfermedad.</p>
         </article>
         <article>
-          <h3>Instancias</h3>
-          <p>Watershed traza los límites entre regiones. El análisis mide su área, color CIELAB y textura GLCM.</p>
+          <h3>Fuentes de información</h3>
+          <p>Cuando existe una liga curada, el resultado enlaza material fitosanitario en español para consultar síntomas y manejo.</p>
         </article>
       </div>
     </section>

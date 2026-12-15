@@ -1,0 +1,67 @@
+{
+  "Mancha_bacteriana": {
+    "url": "https://www.gob.mx/cms/uploads/attachment/file/979000/MANUAL_DE_RECONOCIMIENTO_DE_S_NTOMAS_Y_SIGNOS_compressed.pdf",
+    "fuente": "SENASICA",
+    "idioma": "es"
+  },
+  "Mancha_gris_de_la_hoja": {
+    "url": "https://www.sinavimo.gob.ar/plaga/cercospora-zeae-maydis",
+    "fuente": "SINAVIMO · SENASA Argentina",
+    "idioma": "es"
+  },
+  "Mancha_objetivo": {
+    "url": "https://www.sinavimo.gob.ar/plaga/corynespora-cassiicola",
+    "fuente": "SINAVIMO · SENASA Argentina",
+    "idioma": "es"
+  },
+  "Mancha_septoria": {
+    "url": "http://sinavef.senasica.gob.mx/CNRF/AreaDiagnostico/DocumentosReferencia/Documentos/ProtocolosFichas/Protocolos/HongosFitopatogenos/PD%20S.%20lycopersici%20Pub%20V1.pdf",
+    "fuente": "SENASICA",
+    "idioma": "es"
+  },
+  "Moho_de_la_hoja": {
+    "url": "https://www.gob.mx/cms/uploads/attachment/file/1040066/PD._Passalora_fulva_1.0_2019.pdf",
+    "fuente": "SENASICA",
+    "idioma": "es"
+  },
+  "Roya_común": {
+    "url": "https://www.sinavimo.gob.ar/plaga/puccinia-sorghi",
+    "fuente": "SINAVIMO · SENASA Argentina",
+    "idioma": "es"
+  },
+  "Sano": {
+    "url": null,
+    "fuente": null,
+    "idioma": "es"
+  },
+  "Tizón_norte_de_la_hoja": {
+    "url": "https://www.sinavimo.gob.ar/plaga/exserohilum-turcicum",
+    "fuente": "SINAVIMO · SENASA Argentina",
+    "idioma": "es"
+  },
+  "Tizón_tardio": {
+    "url": "https://cipotato.org/wp-content/uploads/2014/08/004271.pdf",
+    "fuente": "Centro Internacional de la Papa (CIP)",
+    "idioma": "es"
+  },
+  "Tizón_temprano": {
+    "url": "https://www.gob.mx/cms/uploads/attachment/file/1040187/21._Medidas_de_manejo_Alternaria_alternata_en_jitomate.pdf",
+    "fuente": "SENASICA",
+    "idioma": "es"
+  },
+  "Virus_del_mosaico": {
+    "url": "https://www.fertilab.com.mx/AdminFertilab/Notas_Tecnicas/pdf_nota/Virus_mas_comunes_en_el_cultivo_de_tomate_y_su_identificacion.pdf",
+    "fuente": "Fertilab",
+    "idioma": "es"
+  },
+  "Virus_rizamiento_amarillo": {
+    "url": "https://www.fertilab.com.mx/AdminFertilab/Notas_Tecnicas/pdf_nota/Virus_mas_comunes_en_el_cultivo_de_tomate_y_su_identificacion.pdf",
+    "fuente": "Fertilab",
+    "idioma": "es"
+  },
+  "Ácaros_araña_roja": {
+    "url": "https://cesavemich.org.mx/wp-content/uploads/2026/05/TETRANYCHUS-URTICAE.pdf",
+    "fuente": "CESAVEMICH · SENASICA",
+    "idioma": "es"
+  }
+}

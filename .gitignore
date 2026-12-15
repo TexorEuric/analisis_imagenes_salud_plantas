@@ -29,6 +29,7 @@ venv/
 ENV/
 
 # Data and Images (Mantener fuera de git)
-data/
+data/*
+!data/enlaces_enfermedad.json
 *.csv
 *.zip

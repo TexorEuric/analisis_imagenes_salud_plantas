@@ -6,17 +6,25 @@ const exampleButton = document.querySelector("#example-button");
 const analyzeButton = document.querySelector("#analyze-button");
 const buttonLabel = document.querySelector("#button-label");
 const downloadButton = document.querySelector("#download-button");
-const factors = form.querySelector("fieldset");
 const status = document.querySelector("#status");
 const descriptors = document.querySelector("#descriptors");
 const instanceRows = document.querySelector("#instance-rows");
 const instanceCount = document.querySelector("#instance-count");
 const coverage = document.querySelector("#coverage");
 const appliedFactor = document.querySelector("#applied-factor");
+const diagnosis = document.querySelector("#diagnosis");
+const diagnosisSpecies = document.querySelector("#diagnosis-species");
+const diagnosisDisease = document.querySelector("#diagnosis-disease");
+const diagnosisConfidence = document.querySelector("#diagnosis-confidence");
+const diagnosisSource = document.querySelector("#diagnosis-source");
+const diseaseLink = document.querySelector("#disease-link");
+const speciesProbabilities = document.querySelector("#species-probabilities");
+const diseaseProbabilities = document.querySelector("#disease-probabilities");
 const previews = Object.fromEntries(
   Array.from(document.querySelectorAll("[data-view]"), frame => [frame.dataset.view, frame.querySelector("img")]),
 );
 const number = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 3 });
+const percentage = new Intl.NumberFormat("es-MX", { style: "percent", maximumFractionDigits: 1 });
 const maxUpload = 8 * 1024 * 1024;
 
 let selectedFile = null;
@@ -34,7 +42,6 @@ function setBusy(value) {
   analyzeButton.disabled = value || !selectedFile;
   dropZone.disabled = value;
   exampleButton.disabled = value;
-  factors.disabled = value;
   buttonLabel.textContent = value ? "Procesando…" : "Analizar imagen";
 }
 
@@ -56,6 +63,12 @@ function clearResults() {
   coverage.textContent = "—";
   appliedFactor.textContent = "—";
   instanceRows.replaceChildren();
+  speciesProbabilities.replaceChildren();
+  diseaseProbabilities.replaceChildren();
+  diagnosis.hidden = true;
+  diseaseLink.hidden = true;
+  diseaseLink.removeAttribute("href");
+  diagnosisSource.textContent = "";
   descriptors.hidden = true;
   downloadButton.hidden = true;
 }
@@ -84,6 +97,57 @@ function selectFile(file) {
   return true;
 }
 
+function humanize(label) {
+  return String(label).replaceAll("_", " ");
+}
+
+function renderProbabilities(list, probabilities, winner) {
+  const entries = Object.entries(probabilities ?? {}).sort((a, b) => b[1] - a[1]);
+  list.replaceChildren();
+  for (const [label, value] of entries) {
+    const item = document.createElement("li");
+    if (label === winner) {
+      item.classList.add("is-top");
+    }
+    const name = document.createElement("span");
+    name.textContent = humanize(label);
+    const score = document.createElement("strong");
+    score.textContent = percentage.format(value);
+    item.append(name, score);
+    list.append(item);
+  }
+}
+
+function showDiagnosis(result) {
+  diagnosis.hidden = false;
+  diagnosisSpecies.textContent = humanize(result.especie ?? "—");
+  diagnosisDisease.textContent = humanize(result.enfermedad ?? "—");
+
+  const speciesWinner = result.probabilidades_especie?.[result.especie] ?? 0;
+  const diseaseWinner = result.probabilidades_enfermedad?.[result.enfermedad] ?? 0;
+  diagnosisConfidence.textContent = `Confianza: ${percentage.format(speciesWinner)} en especie y ${percentage.format(diseaseWinner)} en enfermedad.`;
+
+  renderProbabilities(speciesProbabilities, result.probabilidades_especie, result.especie);
+  renderProbabilities(diseaseProbabilities, result.probabilidades_enfermedad, result.enfermedad);
+
+  const info = result.info_enfermedad ?? {};
+  diseaseLink.hidden = true;
+  diseaseLink.removeAttribute("href");
+  diagnosisSource.textContent = "";
+  if (info.url) {
+    diseaseLink.href = info.url;
+    diseaseLink.textContent = info.fuente ? `Más información · ${info.fuente}` : "Más información";
+    diseaseLink.hidden = false;
+    diagnosisSource.textContent = info.idioma === "es"
+      ? "Fuente de referencia en español."
+      : "Fuente de referencia externa.";
+  } else if (result.enfermedad === "Sano") {
+    diagnosisSource.textContent = "La planta se clasificó como sana; no aplica una ficha de enfermedad.";
+  } else {
+    diagnosisSource.textContent = "No hay una liga curada disponible para esta enfermedad.";
+  }
+}
+
 function showResults(result) {
   for (const [name, url] of Object.entries(result.vistas)) {
     setPreview(name, url);
@@ -92,10 +156,11 @@ function showResults(result) {
     URL.revokeObjectURL(previewUrl);
     previewUrl = null;
   }
-  instances = result.instancias;
+  showDiagnosis(result);
+  instances = result.instancias ?? [];
   instanceCount.textContent = number.format(instances.length);
   coverage.textContent = `${number.format(result.cobertura)} %`;
-  appliedFactor.textContent = result.umbral.toFixed(2);
+  appliedFactor.textContent = (result.umbral ?? 0.5).toFixed(2);
 
   const columns = [
     "label_watershed", "area_px", "glcm_contraste",
@@ -113,15 +178,15 @@ function showResults(result) {
   downloadButton.hidden = !hasInstances;
   setStatus(hasInstances
     ? "Análisis completado."
-    : "No se detectaron instancias con este umbral. Prueba otro umbral o imagen.");
+    : "Análisis completado. No se detectaron instancias de área suficiente; el diagnóstico se calculó con la información disponible.");
 }
 
 async function analyze() {
   const data = new FormData();
   data.append("imagen", selectedFile);
-  data.append("factor", form.querySelector("input[name='factor']:checked").value);
+  data.append("factor", "0.5");
   clearResults();
-  setStatus("Procesando la imagen con Watershed…");
+  setStatus("Procesando la imagen con Watershed y los modelos…");
 
   const response = await fetch("/api/analizar", { method: "POST", body: data });
   if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -192,10 +257,6 @@ dropZone.addEventListener("drop", event => {
   selectFile(event.dataTransfer.files[0]);
 });
 
-factors.addEventListener("change", () => {
-  clearResults();
-  setStatus(selectedFile ? "Pulsa Analizar imagen para aplicar el nuevo umbral." : "");
-});
 form.addEventListener("submit", event => {
   event.preventDefault();
   runAnalysis();

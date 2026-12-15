@@ -58,7 +58,7 @@ modelos/
    ```bash
    python 5_pipeline_inferencia.py --imagen ruta/a/hoja.jpg
    ```
-   Devuelve un JSON con especie, enfermedad, probabilidades, número de instancias y cobertura.
+   Devuelve un JSON con especie, enfermedad, probabilidades, número de instancias y cobertura. También expone `predecir_array()` para que el backend reutilice el mismo pipeline sobre una imagen ya decodificada.
 
 ## Decisión sobre el segundo dataset
 
@@ -77,17 +77,40 @@ python 5_pipeline_inferencia.py --imagen ruta/a/hoja.jpg
 
 Si el dataset aún no está descargado, ejecuta primero `python 1_unificar_dataset.py` sin `--solo-depurar`.
 
-## Interfaz web
+## Interfaz web y API
 
-La interfaz actual (`app.py`) sirve para visualizar la segmentación Watershed y descargar descriptores de instancias. No ejecuta todavía la cascada de modelos. Para levantarla:
+La aplicación se divide en dos servicios:
+
+- `backend.py` (FastAPI, puerto 8000): valida la imagen, ejecuta Watershed y la cascada de modelos, genera las vistas a 256×256 y agrega la información curada de la enfermedad.
+- `app.py` (Flask, puerto 5000): sirve `web/` y reenvía `/api/analizar` al backend mediante `BACKEND_URL` (por defecto `http://127.0.0.1:8000`).
+
+Para levantar ambos servicios con un solo comando:
 
 ```bash
-python -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+chmod +x run.sh
+./run.sh
+```
+
+Abre [http://127.0.0.1:5000](http://127.0.0.1:5000). Los logs se guardan en `/tmp/analisis_plantas/backend.log` y `/tmp/analisis_plantas/frontend.log`.
+
+También puedes iniciarlos por separado:
+
+```bash
+.venv/bin/python -m uvicorn backend:app --host 127.0.0.1 --port 8000
 .venv/bin/python app.py
 ```
 
-Abre [http://127.0.0.1:5000](http://127.0.0.1:5000).
+### Umbral fijo
+
+La interfaz no permite cambiar el umbral: se usa siempre `0.50`, el mismo `FACTOR_DISTANCIA_ACTIVO` con el que se extrajeron las características de entrenamiento. Cambiarlo en inferencia alteraría la distribución de las instancias y requeriría volver a extraer vectores y reentrenar.
+
+### Respuesta de `/api/analizar`
+
+Incluye `especie`, `enfermedad`, `probabilidades_especie`, `probabilidades_enfermedad`, `num_instancias`, `cobertura`, `umbral`, `instancias`, `vistas` (`original`, `mascara`, `segmentacion`) e `info_enfermedad`.
+
+### Enlaces curados
+
+`data/enlaces_enfermedad.json` relaciona cada etiqueta de enfermedad con una fuente en español (SENASICA, SINAVIMO/SENASA Argentina, CIP, CESAVEMICH o Fertilab). La clase `Sano` no tiene liga.
 
 ## Requisitos
 
@@ -95,7 +118,7 @@ Abre [http://127.0.0.1:5000](http://127.0.0.1:5000).
 uv pip install -r requirements.txt
 ```
 
-Dependencias principales: `pandas`, `numpy`, `opencv-python`, `scikit-image`, `scikit-learn`, `joblib`, `matplotlib`, `tensorflow`, `Flask`, `Pillow`.
+Dependencias principales: `pandas`, `numpy`, `opencv-python`, `scikit-image`, `scikit-learn`, `joblib`, `matplotlib`, `tensorflow`, `Flask`, `fastapi`, `uvicorn[standard]`, `python-multipart`, `requests`, `Pillow`.
 
 ## Nota sobre Arroz
 

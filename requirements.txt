@@ -6,6 +6,9 @@ scikit-image
 tqdm
 requests
 Flask
+fastapi
+uvicorn[standard]
+python-multipart
 Pillow
 tensorflow
 scikit-learn

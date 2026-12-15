@@ -68,11 +68,16 @@ def construir_vector_especie(img_bgr: np.ndarray, meta_especie: dict) -> np.ndar
     return vector.reshape(1, -1)
 
 
-def construir_vector_enfermedad(img_bgr: np.ndarray, especie: str, meta_enfermedad: dict):
+def construir_vector_enfermedad(
+    img_bgr: np.ndarray,
+    especie: str,
+    meta_enfermedad: dict,
+    factor_dist: float = watershed.FACTOR_DISTANCIA_ACTIVO,
+):
     img_segmentacion = cv2.resize(img_bgr, watershed.IMG_SIZE, interpolation=cv2.INTER_AREA)
     lab = cv2.cvtColor(img_segmentacion, cv2.COLOR_BGR2LAB)
     gris = cv2.cvtColor(img_segmentacion, cv2.COLOR_BGR2GRAY)
-    mascara, etiquetas = watershed.segmentar_watershed(img_segmentacion)
+    mascara, etiquetas = watershed.segmentar_watershed(img_segmentacion, factor_dist)
     instancias = watershed.describir_instancias(lab, gris, etiquetas)
 
     if not instancias:
@@ -97,7 +102,7 @@ def construir_vector_enfermedad(img_bgr: np.ndarray, especie: str, meta_enfermed
         raise ValueError(
             f"El vector de enfermedad tiene {len(vector)} dimensiones y el modelo espera {len(features)}."
         )
-    return vector.reshape(1, -1), instancias, etiquetas
+    return vector.reshape(1, -1), instancias, etiquetas, mascara
 
 
 def filtrar_enfermedades(
@@ -125,16 +130,15 @@ def filtrar_enfermedades(
     return filtradas / total
 
 
-def predecir_imagen(ruta_imagen) -> dict:
+def predecir_array(
+    img_bgr: np.ndarray,
+    factor_dist: float = watershed.FACTOR_DISTANCIA_ACTIVO,
+) -> dict:
     artefactos = cargar_artefactos()
     modelo_especie = artefactos["modelo_especie"]
     meta_especie = artefactos["meta_especie"]
     modelo_enfermedad = artefactos["modelo_enfermedad"]
     meta_enfermedad = artefactos["meta_enfermedad"]
-
-    img_bgr = watershed.leer_imagen_segura(str(ruta_imagen))
-    if img_bgr is None:
-        raise ValueError(f"No se pudo leer la imagen: {ruta_imagen}")
 
     vector_especie = construir_vector_especie(img_bgr, meta_especie)
     probabilidades_especie = modelo_especie.predict_proba(vector_especie)[0]
@@ -142,10 +146,11 @@ def predecir_imagen(ruta_imagen) -> dict:
     indice_especie = int(np.argmax(probabilidades_especie))
     especie = clases_especie[indice_especie]
 
-    vector_enfermedad, instancias, etiquetas = construir_vector_enfermedad(
+    vector_enfermedad, instancias, etiquetas, mascara = construir_vector_enfermedad(
         img_bgr,
         especie,
         meta_enfermedad,
+        factor_dist,
     )
     probabilidades_enfermedad = modelo_enfermedad.predict_proba(vector_enfermedad)[0]
     clases_enfermedad = [
@@ -176,8 +181,23 @@ def predecir_imagen(ruta_imagen) -> dict:
         },
         "especie_usada_para_enfermedad": especie,
         "num_instancias": len(instancias),
-        "cobertura_instancias": float(cobertura),
+        "cobertura": float(cobertura),
+        "instancias": instancias,
+        "mascara": mascara,
+        "etiquetas": etiquetas,
     }
+
+
+def predecir_imagen(ruta_imagen) -> dict:
+    img_bgr = watershed.leer_imagen_segura(str(ruta_imagen))
+    if img_bgr is None:
+        raise ValueError(f"No se pudo leer la imagen: {ruta_imagen}")
+
+    resultado = predecir_array(img_bgr)
+    resultado["cobertura_instancias"] = resultado.pop("cobertura")
+    for clave in ("instancias", "mascara", "etiquetas"):
+        resultado.pop(clave, None)
+    return resultado
 
 
 def main():
