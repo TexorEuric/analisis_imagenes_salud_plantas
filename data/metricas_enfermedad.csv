@@ -1,0 +1,5 @@
+Variante,Modelo,Exactitud_%,Exactitud_DE_%,Exactitud_Balanceada_%,F1_Macro_%,F1_Weighted_%
+Especie predicha (OOF),Random Forest,82.6836,0.3532,77.9729,78.688,82.4602
+Especie predicha (OOF),HistGradientBoosting,83.7718,0.2899,79.3166,79.7914,83.6637
+Especie predicha (OOF),Logistica,73.5194,0.1189,72.132,69.863,73.9366
+Especie real (referencia),HistGradientBoosting,84.0696,0.2317,79.7016,80.0934,83.9652

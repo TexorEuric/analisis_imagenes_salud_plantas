@@ -1,0 +1,4 @@
+Modelo,Exactitud_%,Exactitud_DE_%,Exactitud_Balanceada_%,F1_Macro_%,F1_Weighted_%
+Random Forest,98.4421,0.1471,95.6447,97.2441,98.4
+HistGradientBoosting,99.3203,0.1923,98.3639,98.8397,99.3153
+Logistica+PCA,99.0912,0.0842,98.9132,98.4892,99.0971
