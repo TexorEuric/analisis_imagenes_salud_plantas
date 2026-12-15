@@ -1,69 +1,102 @@
 # Sistema Inteligente de Diagnóstico Agrícola y PDI — Equipo 1 (Salud de las Plantas)
 
-Módulo experimental desarrollado para la materia de **Procesamiento Digital de Imágenes (ESCOM - IPN)**. Implementa técnicas avanzadas de Procesamiento Digital de Imágenes (PDI), extracción de características de color (espacio CIELAB), forma (contornos y región), textura (GLCM) y características profundas (Embeddings de **MobileNetV2**), junto con arquitecturas en cascada y Machine Learning enfocadas en **Papas, Tomates, Arroz y Maíz**.
-## Interfaz web
+Módulo experimental para la materia de **Procesamiento Digital de Imágenes (ESCOM - IPN)**. Implementa técnicas de PDI, extracción de características de color (CIELAB), forma, textura (GLCM) y embeddings profundos con **MobileNetV2**, junto con una arquitectura en cascada de dos modelos para **especie** y **enfermedad** en los cultivos disponibles: Papa, Tomate y Maíz.
 
-Desde la raíz del proyecto ejecuta estos comandos en PowerShell:
+## Arquitectura de la cascada
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install Flask Pillow numpy opencv-python
-.\.venv\Scripts\python.exe app.py
+1. **Modelo de especie:** usa el vector híbrido de `2_extraccion_pdi.py` (color + forma + textura + embeddings MobileNetV2).
+2. **Modelo de enfermedad:** usa las instancias de Watershed v3 de `02_extraccion_caracteristicas_watershed.py`, agregadas por imagen, más la **especie predicha** por el Modelo 1 como feature.
+3. **Filtro de coherencia:** en inferencia se descartan enfermedades que no existen para la especie predicha.
+4. **Pipeline final:** recibe una imagen, ejecuta ambos modelos y devuelve especie y enfermedad.
+
+Los modelos se guardan en `modelos/`:
+
+```text
+modelos/
+├── modelo_especie.pkl
+├── modelo_enfermedad.pkl
+├── especie_metadata.json
+└── enfermedad_metadata.json
 ```
 
-Abre [http://127.0.0.1:5000](http://127.0.0.1:5000). Selecciona una imagen JPG, PNG o WebP de hasta 8 MB y 24 megapíxeles, elige el umbral y pulsa **Analizar imagen**. También puedes pulsar **Usar ejemplo** para analizar una imagen generada de dos hojas que se tocan.
+## Flujo del pipeline
 
-La interfaz compara la imagen procesada a 256 × 256 píxeles, la máscara v2 y las instancias v3. **Cobertura** muestra el porcentaje de píxeles asignados a instancias de al menos 60 píxeles. **Descargar CSV** guarda el área y los descriptores CIELAB y GLCM de esas instancias.
+1. **Unificación y limpieza (`1_unificar_dataset.py`)**
+   - Procesa únicamente el dataset `rajibdpi/plant-disease-dataset`.
+   - Filtra los cultivos objetivo; el dataset actual contiene Papa, Tomate y Maíz.
+   - Deduplica imágenes repetidas por origen.
+   - Quita prefijos de cultivo de `estado_salud` y normaliza las etiquetas al español.
+   - Modo de depuración sin volver a descargar:
+     ```bash
+     python 1_unificar_dataset.py --solo-depurar
+     ```
 
-El servidor local analiza las imágenes conforme se cargan. Puedes usarlo sin descargar los datasets. La tipografía Poppins se sirve con el proyecto bajo su [licencia OFL](web/assets/OFL.txt).
+2. **Extracción de características de especie (`2_extraccion_pdi.py`)**
+   - Genera `data/dataset_con_pdi.csv`.
+   - Vector híbrido de 1321 dimensiones: 24 color + 5 forma + 12 textura + 1280 embeddings MobileNetV2.
 
-## Flujo del Pipeline
-1. **Limpieza base (`v2`):** Apertura morfológica (`cv2.MORPH_OPEN`) con kernel elíptico de `5x5` para quitar ruido aislado de la máscara binaria previa[cite: 110].
-2. **Construcción de marcadores:**
-   - **Marcador externo (fondo seguro):** Dilatación morfológica de la máscara limpia[cite: 108].
-   - **Marcador interno (semillas):** Transformada de Distancia Euclidiana (`cv2.DIST_L2`) umbralizada (calibrando factores `0.3`, `0.5` y `0.7`)[cite: 109, 111].
-   - **Región desconocida:** Diferencia entre fondo seguro y primer plano seguro (etiquetada en `0`).
-3. **Segmentación (`v3_Watershed`):** Ejecución de `cv2.watershed` validando tipos estrictos (`uint8` de 3 canales para la imagen y `int32` de 1 canal para los marcadores)[cite: 109, 110].
-4. **Extracción individual de características:** Recorrido por cada etiqueta aislada (`label > 1`) calculando estadísticas en espacio **CIELAB** (canales $a^*$ y $b^*$) y textura **GLCM** (contraste, homogeneidad, energía y correlación) para generar una fila por instancia en `Eq1_Dataset_Vectores_Watershed.csv`[cite: 110, 111].
-5. **Validación en clasificador:** Comparativa de exactitud mediante validación cruzada (Random Forest y KNN) entre regiones fusionadas (`v2`) e instancias individualizadas (`v3`)[cite: 111].
+3. **Extracción de características de enfermedad (`02_extraccion_caracteristicas_watershed.py`)**
+   - Segmenta con Watershed y genera:
+     - `data/Eq1_Dataset_Vectores_Fusionadas_v2.csv` (una fila por imagen).
+     - `data/Eq1_Dataset_Vectores_Watershed.csv` (una fila por instancia).
+   - El Modelo 2 usa las instancias v3 agregadas por imagen.
 
+4. **Entrenamiento del Modelo 1 — especie (`3_entrenar_modulo1.py`)**
+   - Objetivo: `cultivo`.
+   - No usa `estado_salud`, `binario_salud` ni `clase_combinada`.
+   - Validación con `StratifiedGroupKFold` agrupada por `id_imagen`.
+   - Genera predicciones out-of-fold en `data/predicciones_oof_especie.csv`.
+   - Guarda `modelos/modelo_especie.pkl` y `modelos/especie_metadata.json`.
 
-## 🏗️ Arquitectura del Pipeline y Checklist de Implementación
+5. **Entrenamiento del Modelo 2 — enfermedad (`4_entrenar_modulo2.py`)**
+   - Objetivo: `estado_salud` limpio, sin prefijo de cultivo.
+   - Features: instancias v3 agregadas + one-hot de la especie predicha OOF.
+   - Guarda el mapa de enfermedades válidas por especie para el filtro de inferencia.
+   - Guarda `modelos/modelo_enfermedad.pkl` y `modelos/enfermedad_metadata.json`.
 
-El proyecto se divide en 5 módulos secuenciales:
-
-- [x] **Script 1: Unificación Secuencial de Datasets (`1_unificar_dataset.py`)**
-  - Verificación y aprovechamiento de caché local mediante `kagglehub` (evita descargas innecesarias si ya existen).
-  - Procesamiento secuencial por fases con **pausa interactiva (`input`)** entre datasets para permitir liberar espacio o mover archivos a un disco externo.
-  - Filtrado estricto enfocado en 4 cultivos clave: **Papa, Tomate, Arroz y Maíz**, normalizando nombres taxonómicos al español.
-  - Generación del archivo tabular maestro `dataset_unificado.csv`.
-
-- [x] **Script 2: Extracción Híbrida de Características PDI + Deep Learning (`2_extraccion_pdi.py`)**
-  - Procesamiento digital de imágenes con OpenCV y Scikit-Image.
-  - **Características Clásicas:** Histogramas de color en espacio CIELAB ($L^*, a^*, b^*$), descriptores geométricos y de forma (Área, Perímetro, Circularidad, Solidez, Excentricidad) y texturas GLCM de Haralick.
-  - **Características Profundas:** Embeddings de 1280 dimensiones extraídos con **MobileNetV2** preentrenado en ImageNet.
-  - Generación del vector híbrido unificado guardado en `dataset_con_pdi.csv`.
-
-- [ ] **Script 3: Entrenamiento del Módulo 1 — Clasificador de Especie (`3_entrenar_modulo1.py`)**
-  - Aplicación de **Data Augmentation** en entrenamiento.
-  - Entrenamiento de modelo de Machine Learning (Random Forest / XGBoost) para la Clase 1 (Especie: Papa, Tomate, Arroz, Maíz o Desconocida).
-  - Generación del modelo serializado `modelo_modulo1.pkl`.
-
-- [ ] **Script 4: Entrenamiento del Módulo 2 — Clasificador de Salud en Cascada (`4_entrenar_modulo2.py`)**
-  - Entrenamiento del modelo en cascada para la Clase 2 (Estado de salud / Enfermedad específica).
-  - Entrada: Vector híbrido (PDI + MobileNetV2) + Salida de probabilidades del Módulo 1.
-  - Generación del modelo serializado `modelo_modulo2.pkl`.
-
-- [ ] **Script 5: Interfaz Gráfica y Pipeline de Inferencia (`5_app_gui.py`)**
-  - Interfaz gráfica moderna desarrollada con **CustomTkinter**.
-  - Carga de imágenes nuevas, ejecución en tiempo real de PDI + MobileNetV2, inferencia en cascada (Módulo 1 $\rightarrow$ Módulo 2) y visualización clara del diagnóstico agronómico.
-
----
-
-## 🚀 Requisitos y Configuración Local
-
-1. Entorno virtual ubicado en ``.
-2. Gestión de dependencias con `uv`:
+6. **Inferencia (`5_pipeline_inferencia.py`)**
    ```bash
-   uv pip install -r requirements.txt
+   python 5_pipeline_inferencia.py --imagen ruta/a/hoja.jpg
    ```
+   Devuelve un JSON con especie, enfermedad, probabilidades, número de instancias y cobertura.
+
+## Decisión sobre el segundo dataset
+
+Solo se utiliza `rajibdpi/plant-disease-dataset`. Se decidió no integrar `samareshkumar/multipleplantdiseases` porque ambos derivan de PlantVillage y pueden compartir imágenes. Agregar el segundo dataset sin una deduplicación por contenido habría podido colocar la misma imagen en entrenamiento y prueba, inflando artificialmente las métricas. Para mantener una evaluación honesta y un pipeline más simple, se conserva un único dataset con deduplicación por ruta e identificador. Si en el futuro se integra el segundo dataset, deberá hacerse con hash de contenido y separación explícita de conjuntos de entrenamiento, validación y prueba.
+
+## Ejecución completa
+
+```bash
+python 1_unificar_dataset.py --solo-depurar
+python 2_extraccion_pdi.py
+python 02_extraccion_caracteristicas_watershed.py
+python 3_entrenar_modulo1.py
+python 4_entrenar_modulo2.py
+python 5_pipeline_inferencia.py --imagen ruta/a/hoja.jpg
+```
+
+Si el dataset aún no está descargado, ejecuta primero `python 1_unificar_dataset.py` sin `--solo-depurar`.
+
+## Interfaz web
+
+La interfaz actual (`app.py`) sirve para visualizar la segmentación Watershed y descargar descriptores de instancias. No ejecuta todavía la cascada de modelos. Para levantarla:
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py
+```
+
+Abre [http://127.0.0.1:5000](http://127.0.0.1:5000).
+
+## Requisitos
+
+```bash
+uv pip install -r requirements.txt
+```
+
+Dependencias principales: `pandas`, `numpy`, `opencv-python`, `scikit-image`, `scikit-learn`, `joblib`, `matplotlib`, `tensorflow`, `Flask`, `Pillow`.
+
+## Nota sobre Arroz
+
+El dataset procesado actualmente contiene Papa, Tomate y Maíz. La clase Arroz permanece contemplada en el código como cultivo objetivo, pero no hay imágenes de Arroz en el dataset seleccionado. Como no se integró el segundo dataset para evitar duplicados y métricas infladas, el Modelo 1 no predice Arroz.

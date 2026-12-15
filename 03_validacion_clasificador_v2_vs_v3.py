@@ -20,8 +20,8 @@ CSV_V3 = DATA_DIR / "Eq1_Dataset_Vectores_Watershed.csv"
 CSV_REPORTE_COMPARATIVA = DATA_DIR / "comparativa_validacion_v2_vs_v3.csv"
 FIG_REPORTE_COMPARATIVA = DATA_DIR / "comparativa_validacion_v2_vs_v3.png"
 
-# Opciones válidas: "clase_combinada", "estado_salud", "cultivo", "binario_salud"
-COLUMNA_OBJETIVO = "clase_combinada"
+# Opciones válidas: "cultivo", "estado_salud", "binario_salud"
+COLUMNA_OBJETIVO = "cultivo"
 N_SPLITS = 5
 RANDOM_STATE = 42
 

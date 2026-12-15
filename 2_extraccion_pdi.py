@@ -7,6 +7,8 @@ from tqdm import tqdm
 from skimage.feature import graycomatrix, graycoprops
 from skimage.measure import regionprops, label
 
+from utilidades_dataset import deduplicar_dataframe
+
 import tensorflow as tf
 from tensorflow.keras.applications import MobileNetV2
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
@@ -19,6 +21,15 @@ OUTPUT_CSV = DATA_DIR / "dataset_con_pdi.csv"
 # Cargar MobileNetV2 preentrenado en ImageNet (sin la capa de clasificación, pooling global promedio)
 print("Cargando modelo MobileNetV2 para extracción de características profundas...")
 mobilenet_model = MobileNetV2(weights='imagenet', include_top=False, pooling='avg', input_shape=(224, 224, 3))
+
+def leer_imagen_segura(ruta):
+    try:
+        datos = np.fromfile(str(ruta), dtype=np.uint8)
+        if datos.size == 0:
+            return None
+        return cv2.imdecode(datos, cv2.IMREAD_COLOR)
+    except Exception:
+        return None
 
 def extract_color_histogram(img_bgr):
     """Extrae histograma normalizado en espacio CIELAB (L*, a*, b*) - 8 bins por canal (total 24 features)."""
@@ -119,17 +130,20 @@ def main():
         print(f"Error: No se encuentra el archivo {UNIFIED_CSV}. Ejecute primero el Script 1.")
         return
 
-    df = pd.DataFrame(pd.read_csv(UNIFIED_CSV))
-    print(f"Cargado dataset unificado con {len(df)} registros.")
+    df = pd.read_csv(UNIFIED_CSV)
+    df = deduplicar_dataframe(df)
+    print(f"Cargado dataset unificado con {len(df)} imágenes únicas.")
 
     feature_records = []
 
     for idx, row in tqdm(df.iterrows(), total=len(df), desc="Extrayendo características PDI híbridas"):
         img_path = row["ruta_unificada"]
         if not os.path.exists(img_path):
+            img_path = row.get("ruta_original", "")
+        if not os.path.exists(img_path):
             continue
 
-        img_bgr = cv2.imread(img_path)
+        img_bgr = leer_imagen_segura(img_path)
         if img_bgr is None:
             continue
 
@@ -149,6 +163,9 @@ def main():
             record[f"pdi_feat_{i}"] = float(val)
 
         feature_records.append(record)
+
+    if not feature_records:
+        raise RuntimeError("No se pudo extraer ninguna característica. Verifica las rutas del dataset.")
 
     df_pdi = pd.DataFrame(feature_records)
     df_pdi.to_csv(OUTPUT_CSV, index=False, encoding="utf-8")

@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
+from utilidades_dataset import deduplicar_dataframe
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -365,7 +367,8 @@ def main():
         raise FileNotFoundError(f"No se encontró el archivo base: {CSV_UNIFICADO}")
 
     df_unificado = pd.read_csv(CSV_UNIFICADO)
-    print(f"Imágenes cargadas desde {CSV_UNIFICADO.name}: {len(df_unificado)}")
+    df_unificado = deduplicar_dataframe(df_unificado)
+    print(f"Imágenes únicas cargadas desde {CSV_UNIFICADO.name}: {len(df_unificado)}")
 
     # Calibración rápida sobre 100 muestras estratificadas
     muestra_cal = df_unificado.sample(n=min(100, len(df_unificado)), random_state=42)

@@ -10,5 +10,6 @@ Pillow
 tensorflow
 scikit-learn
 joblib
+matplotlib
 customtkinter
 
